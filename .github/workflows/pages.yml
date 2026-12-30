@@ -1,0 +1,49 @@
+name: Publicar revisao SE7Ti
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Obter arquivos
+        uses: actions/checkout@v4
+
+      - name: Preparar site estatico
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          # O repositorio contem a versao pronta em dist, sem as fontes do build.
+          # Recuperar o script que ficou apenas em public no envio inicial.
+          if [ ! -s dist/site.js ]; then
+            test -s public/site.js
+            cp public/site.js dist/site.js
+          fi
+          touch dist/.nojekyll
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Enviar site pronto
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+      - name: Publicar
+        id: deployment
+        uses: actions/deploy-pages@v4
